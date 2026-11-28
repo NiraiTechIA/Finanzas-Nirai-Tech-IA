@@ -21,7 +21,7 @@ function catOptions(val, tipo) {
 }
 function pct(a, b) { if (!b) return ''; var d = (a - b) / Math.abs(b) * 100; return (d >= 0 ? '+' : '') + Math.round(d) + '%'; }
 function statusPill() {
-  var s = SYNC.status, m = { local: ['🎁', 'Prueba gratis', 'ok'], ok: ['☁️', 'Sincronizado', 'ok'], connecting: ['⏳', 'Conectando…', 'ok'], saving: ['⏳', 'Guardando…', 'ok'], offline: ['⚠️', 'Sin conexión' + (SYNC.queue.length ? ' · ' + SYNC.queue.length + ' pendientes' : ''), 'warn'], login: ['🔑', 'Iniciar sesión', 'bad'], error: ['⚠️', 'Error', 'bad'] }[s] || ['', s, ''];
+  var s = SYNC.status, m = { local: isPersonal() ? ['💾', 'Solo en este navegador', 'ok'] : ['🎁', 'Prueba gratis', 'ok'], ok: ['☁️', 'Sincronizado', 'ok'], connecting: ['⏳', 'Conectando…', 'ok'], saving: ['⏳', 'Guardando…', 'ok'], offline: ['⚠️', 'Sin conexión' + (SYNC.queue.length ? ' · ' + SYNC.queue.length + ' pendientes' : ''), 'warn'], login: ['🔑', 'Iniciar sesión', 'bad'], error: ['⚠️', 'Error', 'bad'] }[s] || ['', s, ''];
   return '<button id="syncPill" class="pill ' + m[2] + '" data-act="tab" data-k="ajustes" title="' + esc(SYNC.error || (SYNC.lastSync ? 'Última sincronización: ' + SYNC.lastSync.toLocaleTimeString('es-AR') : '')) + '">' + m[0] + ' ' + m[1] + '</button>';
 }
 
@@ -97,7 +97,7 @@ function hbars(rows, total) {
 /* Contacto mensual con el cliente: una vez por mes, una tarjeta con WhatsApp (no bloquea nada). */
 var CHECKIN_DIAS = 30;
 function checkinCard() {
-  if (!isDirect() || SYNC.status !== 'ok') return '';
+  if (isPersonal() || !isDirect() || SYNC.status !== 'ok') return '';
   var last = DB.cfg.ultimoContacto;
   if (!last) { setCfg('ultimoContacto', nowIso()); return ''; }   // empieza a contar desde la activación
   if ((Date.now() - new Date(last).getTime()) / 86400000 < CHECKIN_DIAS) return '';
@@ -107,7 +107,8 @@ function checkinCard() {
 }
 function banners() {
   var h = checkinCard();
-  if (!isConfigured()) h += '<div class="banner">🎁 <div><b>Prueba gratis:</b> tus datos quedan solo en este navegador. ¿Querés tu asistente conectado a <b>tu propio Google Drive</b>, en el celular y la PC, con copias automáticas e IA?</div><a class="btn pri" href="planes.html">Ver planes</a></div>';
+  if (!isConfigured() && isPersonal()) h += '<div class="banner">💾 <div>Tus datos están solo en este navegador. Conectá tu Google Drive para tenerlos en el celular y la PC.</div><button class="btn pri" data-act="tab" data-k="ajustes">Conectar</button></div>';
+  else if (!isConfigured()) h += '<div class="banner">🎁 <div><b>Prueba gratis:</b> tus datos quedan solo en este navegador. ¿Querés tu asistente conectado a <b>tu propio Google Drive</b>, en el celular y la PC, con copias automáticas e IA?</div><a class="btn pri" href="planes.html">Ver planes</a></div>';
   else if (SYNC.status === 'login') h += '<div class="banner bad">🔑 <div>' + (isDirect() && !SYNC.lastSync ? 'Conectá tu Google Drive: tus datos se guardan en tu propia cuenta.' : 'Iniciá sesión con Google para sincronizar.') + (SYNC.queue.length ? ' Hay ' + SYNC.queue.length + ' cambios esperando.' : '') + '</div>' + (isDirect() ? '<button class="btn pri" data-act="gconnect">🔗 Conectar con Google</button>' : '<button class="btn pri" data-act="tab" data-k="ajustes">Iniciar sesión</button>') + '</div>';
   if (lsGet('finanzas_chini_v1') && !DB.cfg.migradoV1) h += '<div class="banner">🗂️ <div>Encontré datos de la versión anterior en este navegador.</div><button class="btn pri" data-act="migrar">Traerlos</button><button class="btn" data-act="noMigrar">Ignorar</button></div>';
   recurrentesPendientes().forEach(function (p) {
@@ -478,22 +479,31 @@ function exportXlsx() {
 }
 
 /* ============================ Ajustes ============================ */
+function myLink() {
+  if (!isPersonal()) return SYNC.backend && SYNC.backend.link;
+  var m = conn().url.match(/\/macros\/s\/([\w-]+)\/exec/), base = location.origin + location.pathname;
+  return isDirect() ? base + '?conectar=google' : m ? base + '?conectar=' + m[1] : '';
+}
 function viewAjustes() {
   var c = conn(), t = getTok(), cfg = DB.cfg;
   var h = '';
   var avanzado = '<details class="mt"><summary class="small mut">Avanzado</summary><form data-form="conn" class="row mt"><div class="field" style="flex:2;min-width:240px"><label>URL de la aplicación web (Apps Script)</label><input type="url" name="url" value="' + esc(c.url) + '" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="field" style="flex:2;min-width:240px"><label>ID de cliente de Google (OAuth)</label><input type="text" name="clientId" value="' + esc(c.clientId) + '" placeholder="…apps.googleusercontent.com"></div><div class="field"><label>&nbsp;</label><button class="btn">Guardar</button></div></form></details>';
-  if (!isConfigured()) {
+  if (!isConfigured() && isPersonal()) {
+    h += '<div class="card"><h2>☁️ Google Drive</h2><p>Ahora tus datos están <b>solo en este navegador</b>.</p>' +
+      '<p><b>Opción 1 — Conectar con Google:</b> la app crea su carpeta en tu Drive (no ve el resto de tus archivos).</p><button class="btn pri" data-act="personalDirect">🔗 Conectar con Google</button>' +
+      '<p class="mt"><b>Opción 2 — Ya tengo mi link personal</b> (instalación con Apps Script):</p><form data-form="personalLink" class="row"><div class="field" style="flex:3;min-width:240px"><input type="url" name="link" placeholder="…?conectar=AKfy…  o  https://script.google.com/macros/s/…/exec"></div><div class="field"><button class="btn">Conectar</button></div></form>' + avanzado + '</div>';
+  } else if (!isConfigured()) {
     var wa = 'https://wa.me/' + ((window.NIRAI_CONFIG || {}).SUPPORT_WHATSAPP || '5491172373270') + '?text=' + encodeURIComponent('Hola Nirai Tech IA, estoy probando FINANZAS NIRAI TECH IA y quiero contratarlo.');
     h += '<div class="card" style="border:2px solid var(--acc)"><h2>🎁 Estás usando la prueba gratis</h2><p>Todo lo que cargues queda guardado <b>solo en este navegador</b>. Con la versión completa:</p><ul class="tips"><li>☁️ Tus datos se guardan en <b>tu propio Google Drive</b>, con copia de seguridad diaria.</li><li>📱 Usás la misma información en el <b>celular y la PC</b>.</li><li>🤖 La <b>IA</b> lee fotos, capturas y PDF de cualquier banco.</li><li>🧑‍💻 <b>Instalación asistida</b> (o la hacemos nosotros por acceso remoto) y <b>45 días de soporte por WhatsApp</b>.</li></ul><p class="small mut">Lo que cargaste en la prueba se pasa solo cuando contratás.</p><div class="row mt"><a class="btn pri" href="planes.html">Ver planes y precios</a><a class="btn" style="background:#25d366;border-color:#25d366;color:#fff" href="' + wa + '" target="_blank" rel="noopener">💬 Quiero contratarlo</a></div>' +
       '</div>';
-  } else h += '<div class="card"><h2>☁️ Google Drive</h2>' + (isDirect() ? '<p class="small mut">✅ Versión completa activada para <b>' + esc(licenseEmail()) + '</b></p>' + (tokenValid() ? '' : '<p>Tocá <b>Conectar con Google</b>, elegí tu cuenta y aceptá el permiso. La app crea la carpeta <i>FINANZAS NIRAI TECH IA</i> en tu Drive y solo puede ver los archivos que ella misma crea.</p>') : avanzado);
+  } else h += '<div class="card"><h2>☁️ Google Drive</h2>' + (isDirect() ? (isPersonal() ? '' : '<p class="small mut">✅ Versión completa activada para <b>' + esc(licenseEmail()) + '</b></p>') + (tokenValid() ? '' : '<p>Tocá <b>Conectar con Google</b>, elegí tu cuenta y aceptá el permiso. La app crea la carpeta <i>' + (isPersonal() ? esc(NIRAI_CONFIG.BRAND || 'Mis finanzas') : 'FINANZAS NIRAI TECH IA') + '</i> en tu Drive y solo puede ver los archivos que ella misma crea.</p>') : avanzado);
   if (isConfigured()) {
     h += '<div class="row mt">' + (tokenValid() ? '<span class="pill ok">✓ Sesión iniciada' + (t && t.email && t.email !== 'test' ? ': ' + esc(t.email) : '') + '</span><button class="btn ghost small" data-act="logout">Cerrar sesión</button>' : '<div id="gbtn"></div>') + statusPill() + '</div>';
     if (SYNC.error) h += '<p class="small neg">' + esc(SYNC.error) + '</p>';
     if (!SYNC.links.carpeta) h += '<div class="row mt"><button class="btn small" data-act="syncNow">🔄 Sincronizar ahora</button></div>';
     if (SYNC.links.carpeta) h += '<div class="row mt"><a class="btn small" target="_blank" rel="noopener" href="' + esc(SYNC.links.carpeta) + '">📁 Carpeta en Drive</a><a class="btn small" target="_blank" rel="noopener" href="' + esc(SYNC.links.baseDeDatos) + '">🗄️ Base de datos</a><a class="btn small" target="_blank" rel="noopener" href="' + esc(SYNC.links.totales) + '">📊 Totales</a><button class="btn small" data-act="syncNow">🔄 Sincronizar ahora</button><button class="btn small" data-act="backupNow">💾 Copia de seguridad ahora</button></div>' +
       '<p class="small mut">Para compartir tus números con otra persona (por ejemplo, tu contador o asistente): compartile solo la planilla <b>Totales</b> (botón Compartir de Google → «Lector»). Tiene los totales por mes, trimestre, semestre, año y categoría, se actualiza sola y no incluye el detalle de cada movimiento.</p>';
-    if (SYNC.backend && SYNC.backend.link) h += '<div class="field mt"><label>Tu link personal (abrilo en tu celular para conectarlo)</label><div class="row"><input type="text" readonly value="' + esc(SYNC.backend.link) + '" style="flex:1" onclick="this.select()"><button class="btn small" data-act="copyLink">Copiar</button></div><span class="small mut">No lo publiques: es la dirección de tu base. Igual, solo tu cuenta de Google puede entrar.</span></div>';
+    if (myLink()) h += '<div class="field mt"><label>Tu link personal (abrilo en tu celular para conectarlo)</label><div class="row"><input type="text" readonly value="' + esc(myLink()) + '" style="flex:1" onclick="this.select()"><button class="btn small" data-act="copyLink">Copiar</button></div><span class="small mut">No lo publiques: es la dirección de tu base. Igual, solo tu cuenta de Google puede entrar.</span></div>';
     h += '<div class="row mt"><button class="btn ghost small danger" data-act="disconnect">Desconectar este dispositivo</button></div>';
     h += '</div>';
   }
@@ -560,10 +570,11 @@ document.addEventListener('click', function (e) {
     case 'xlsx': exportXlsx(); break;
     case 'logout': logout(); render(); break;
     case 'gconnect': requestDirectToken(); break;
+    case 'personalDirect': lsSet(LS_CONN, { mode: 'directo' }); requestDirectToken(); render(); break;
     case 'checkinWa': window.open(b.href, '_blank', 'noopener'); setCfg('ultimoContacto', nowIso()); setTimeout(render, 50); break;
     case 'checkin': setCfg('ultimoContacto', nowIso()); setTimeout(render, 50); break;
     case 'syncNow': connectNow().then(function () { toast(SYNC.status === 'ok' ? 'Sincronizado' : (SYNC.error || 'No se pudo sincronizar'), SYNC.status !== 'ok'); render(); }); break;
-    case 'copyLink': { var lk = SYNC.backend && SYNC.backend.link; if (lk && navigator.clipboard) navigator.clipboard.writeText(lk).then(function () { toast('Link copiado'); }); break; }
+    case 'copyLink': { var lk = myLink(); if (lk && navigator.clipboard) navigator.clipboard.writeText(lk).then(function () { toast('Link copiado'); }); break; }
     case 'disconnect': if (confirm('¿Desconectar este dispositivo? Tus datos siguen en tu Google Drive; para volver a conectarlo usá tu link personal.')) disconnectDevice(); break;
     case 'aiOff': if (confirm('¿Quitar la clave de IA?')) api('setAiKey', { key: '' }).then(function () { SYNC.ai = false; toast('IA desactivada'); render(); }).catch(function (e2) { toast(e2.message, true); }); break;
     case 'backupNow': api('backupNow').then(function () { toast('Copia de seguridad creada en Drive'); }).catch(function (e2) { toast(e2.message, true); }); break;
@@ -579,6 +590,11 @@ document.addEventListener('submit', function (e) {
   if (k === 'chat' || k === 'quickChat') { var inp = f.querySelector('input'); var v = inp.value; inp.value = ''; if (k === 'quickChat') { UI.tab = 'asistente'; } sendChat(v); }
   else if (k === 'mov') saveMovForm(f);
   else if (k === 'ingreso') { var d = {}; new FormData(f).forEach(function (v2, kk) { d[kk] = v2; }); var monto = Math.abs(parseNum(d.monto)); if (!monto) { toast('Falta el monto', true); return; } putMov({ id: uid(), fecha: d.fecha, mes: d.fecha.slice(0, 7), descripcion: d.descripcion, monto: monto, tipo: 'Ingreso', categoria: d.categoria, flag: '', medio: d.medio, cuenta: '', cuota: '', origen: 'manual', estado: 'activo' }); toast('Ingreso registrado'); render(); }
+  else if (k === 'personalLink') {
+    var v = f.link.value.trim(), m = v.match(/[?&]conectar=([\w-]+)/) || v.match(/\/macros\/s\/([\w-]+)\/exec/);
+    if (!m) { toast('Pegá tu link personal (…?conectar=…) o la URL de Apps Script (…/exec)', true); return; }
+    location.href = location.pathname + '?conectar=' + m[1];
+  }
   else if (k === 'conn') { var c = { url: f.url.value.trim(), clientId: f.clientId.value.trim() }; lsSet(LS_CONN, c); toast('Conexión guardada'); var old = document.getElementById('gis-script'); if (old) old.remove(); _gisReady = false; initGis(); connectNow(); render(); }
   else if (k === 'link') { var raw = f.link.value.trim(), m = raw.match(/[?&]conectar=([^&#]+)/); var id = m ? decodeURIComponent(m[1]) : raw; location.href = location.pathname + '?conectar=' + encodeURIComponent(id); }
   else if (k === 'aiKey') { var btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Probando la clave…'; api('setAiKey', { key: f.key.value.trim() }).then(function () { SYNC.ai = true; toast('🤖 IA activada'); render(); }).catch(function (e2) { toast(e2.message, true); btn.disabled = false; btn.textContent = 'Activar IA'; }); }

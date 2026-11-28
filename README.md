@@ -29,7 +29,7 @@ Asistente de finanzas personales conectado a Google Drive. Importa resúmenes de
 ## Pruebas
 
 ```bash
-node tests/backend.test.js && node tests/core.test.js && node tests/e2e.test.js && node tests/directo.test.js
+node tests/backend.test.js && node tests/core.test.js && node tests/e2e.test.js && node tests/directo.test.js && node tests/personal.test.js
 ```
 
 La versión anterior sigue en la raíz (`index.html`), con el mismo link de siempre.

@@ -11,7 +11,9 @@ function conn() {
   return { url: c.mode === 'directo' ? '' : (c.url || d.BACKEND_URL || '').trim(), clientId: (c.clientId || d.GOOGLE_CLIENT_ID || '').trim(), mode: c.mode || '' };
 }
 /** Modo directo: la app usa Google Drive y Sheets desde el navegador (sin instalar nada). Requiere código de activación. */
-function isDirect() { var c = conn(); return c.mode === 'directo' && !!c.clientId && !!(lsGet(LS_LIC) || {}).token; }
+/* Versión personal (sin marca ni ventas): NIRAI_CONFIG.PERSONAL = true → el modo directo no pide código de activación. */
+function isPersonal() { return !!(window.NIRAI_CONFIG || {}).PERSONAL; }
+function isDirect() { var c = conn(); return c.mode === 'directo' && !!c.clientId && (isPersonal() || !!(lsGet(LS_LIC) || {}).token); }
 
 /* ---------- Código de activación: firmado por Nirai Tech IA y atado al Gmail del cliente ---------- */
 var LS_LIC = 'nirai_lic', _licCheck = null;
@@ -37,6 +39,7 @@ function verifyLicense(token) {
 /** Revisa el código guardado (una vez por carga). Si no es válido, vuelve a la prueba gratis. */
 function licenseReady() {
   if (_licCheck) return _licCheck;
+  if (isPersonal()) return (_licCheck = Promise.resolve({ email: '', fecha: '' }));
   var l = lsGet(LS_LIC); if (!l || !l.token) return (_licCheck = Promise.resolve(null));
   return (_licCheck = verifyLicense(l.token).then(function (info) {
     if (!info) {
@@ -62,6 +65,11 @@ function applyConnectParam() {
     return pc.mode === 'directo' && pl.token === act ? 'mismo' : 'activado';
   }
   if (!v) return null;
+  if (/^(google|directo)$/i.test(v) && isPersonal()) {
+    q.delete('conectar'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    var pp = lsGet(LS_CONN, {}) || {}; if (pp.url) [LS_DATA, LS_QUEUE, LS_TOK].forEach(function (k) { localStorage.removeItem(k); });
+    lsSet(LS_CONN, { mode: 'directo' }); return pp.mode === 'directo' ? 'mismo' : 'nuevo';
+  }
   if (/^(google|directo)$/i.test(v)) { q.delete('conectar'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); return 'sincodigo'; }
   var url = /^https:\/\/script\.google\.com\//.test(v) ? v : /^[A-Za-z0-9_-]{20,}$/.test(v) ? 'https://script.google.com/macros/s/' + v + '/exec' : '';
   q.delete('conectar'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
@@ -104,9 +112,10 @@ function onCredential(resp) {
   } catch (e) { console.error(e); }
 }
 function initGis() {
-  var c = conn(); if (!isConfigured() || window.NIRAI_TEST_TOKEN) return;   // en la prueba gratis no hace falta Google
-  var setup = isDirect() ? setupDirect : setupGis;
-  if (window.google && google.accounts && (isDirect() ? google.accounts.oauth2 : google.accounts.id)) return setup();
+  var c = conn(), pre = isPersonal() && !isConfigured() && !!c.clientId;   // versión personal sin conectar: Google listo para el botón «Conectar»
+  if ((!isConfigured() && !pre) || window.NIRAI_TEST_TOKEN) return;   // en la prueba gratis no hace falta Google
+  var direct = isDirect() || pre, setup = direct ? setupDirect : setupGis;
+  if (window.google && google.accounts && (direct ? google.accounts.oauth2 : google.accounts.id)) return setup();
   if (document.getElementById('gis-script')) return;
   var s = document.createElement('script'); s.id = 'gis-script'; s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.defer = true; s.onload = setup;
   s.onerror = function () { SYNC.status = 'offline'; SYNC.error = 'No se pudo cargar el inicio de sesión de Google (¿sin internet?).'; UI.refresh(); };
@@ -192,7 +201,7 @@ function isNetErr(e) { return /Failed to fetch|NetworkError|Load failed|network/
 function api(action, payload) {
   if (isDirect()) return licenseReady().then(function (lic) {
     if (!lic) throw new Error('Falta un código de activación válido.');
-    var t = getTok() || {}; if (t.email && t.email !== 'test' && normEmail(t.email) !== normEmail(lic.email)) { localStorage.removeItem(LS_TOK); throw new Error('AUTH: tu código de activación es para ' + lic.email + '.'); }
+    var t = getTok() || {}; if (lic.email && t.email && t.email !== 'test' && normEmail(t.email) !== normEmail(lic.email)) { localStorage.removeItem(LS_TOK); throw new Error('AUTH: tu código de activación es para ' + lic.email + '.'); }
     return getToken();
   }).then(function (tok) { return GD.call(action, payload, tok, (getTok() || {}).email || '', deviceId()); }).catch(function (e) {
     if (/^AUTH/.test(e && e.message || '')) { if (!window.NIRAI_TEST_TOKEN) localStorage.removeItem(LS_TOK); SYNC.status = 'login'; }
