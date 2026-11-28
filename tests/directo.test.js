@@ -146,6 +146,7 @@ let pass = 0; const ok = n => { pass++; console.log('  ✓', n); };
 
   // 10) códigos de activación
   const otraClave = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey;
+  { const X = await device({ link: '?activar=' + lic('cliente@gmail.com').slice(0, -1), token: false }); await X.page.waitForSelector('#toast:has-text("incompleto")'); await X.ctx.close(); }
   for (const bad of ['?activar=' + lic('cliente@gmail.com', otraClave), '?activar=' + lic('cliente@gmail.com').replace(/^./, 'x'), '?activar=basura', '?conectar=google']) {
     const X = await device({ link: bad, token: false });
     await X.page.waitForTimeout(400);
