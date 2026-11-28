@@ -3,7 +3,7 @@
    Permiso usado: drive.file (la app solo ve los archivos que ella misma crea; no ve el resto de tu Drive).
    Mismo contrato que el backend de Apps Script (bootstrap, sync, uploadFile, …), así app.js no cambia. */
 var GD = (function () {
-  var APP_NAME = 'FINANZAS NIRAI TECH IA', DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+  var APP_NAME = (window.NIRAI_CONFIG || {}).PERSONAL ? (NIRAI_CONFIG.BRAND || 'Mis finanzas') : 'FINANZAS NIRAI TECH IA', DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
   var FOLDER = 'application/vnd.google-apps.folder', SHEET = 'application/vnd.google-apps.spreadsheet';
   var SUBFOLDERS = ['Base de datos', 'Resúmenes de tarjetas', 'Comprobantes', 'Ingresos', 'Gastos', 'Reportes mensuales'];
   var KIND_FOLDER = { resumen: 'Resúmenes de tarjetas', comprobante: 'Comprobantes', ingreso: 'Ingresos', gasto: 'Gastos', reporte: 'Reportes mensuales' };
@@ -232,7 +232,7 @@ var GD = (function () {
     'Si un dato no se lee bien, poné confianza baja (<0.6). No inventes movimientos. Si el año no figura, usá el del período.'
   ].join('\n');
   var CHAT_PROMPT = [
-    'Sos el asistente de finanzas personales FINANZAS NIRAI TECH IA (Argentina, pesos). Interpretá el mensaje del usuario y devolvé SOLO JSON:',
+    'Sos el asistente de finanzas personales ' + APP_NAME + ' (Argentina, pesos). Interpretá el mensaje del usuario y devolvé SOLO JSON:',
     '{"accion":"registrar|corregir|eliminar|consultar|conversar",',
     '"movimiento":{"fecha":"YYYY-MM-DD","descripcion":"concepto corto","monto":número positivo,"tipo":"Ingreso|Gasto|Interno|Préstamo|Deuda","sentido":"entrada|salida","categoria":"una de la lista o una nueva si ninguna encaja","icono":"emoji si la categoría es nueva","medio":"Tarjeta de crédito|Mercado Pago|Débito|Efectivo|Transferencia|", "cuotas":número o null},',
     '"correccion":{"id":"id del movimiento a corregir (de la lista de recientes)","cambios":{"monto":número positivo,"descripcion":"","categoria":"","fecha":"","medio":""}},',
