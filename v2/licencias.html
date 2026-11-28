@@ -25,7 +25,7 @@
 <p><button class="btn pri" id="gen">Generar link de activación</button> <span id="genMsg" class="small"></span></p>
 <div id="res" class="hide">
 <p class="small mut">Link para el cliente:</p><div class="out" id="link"></div>
-<p class="row mt"><button class="btn" id="copy">Copiar mensaje</button> <a class="btn" id="wa" target="_blank" rel="noopener" style="background:#25d366;border-color:#25d366;color:#fff">💬 Enviar por WhatsApp</a></p>
+<p class="row mt"><button class="btn pri" id="copyLink">Copiar link</button> <button class="btn" id="copy">Copiar mensaje</button> <a class="btn" id="wa" target="_blank" rel="noopener" style="background:#25d366;border-color:#25d366;color:#fff">💬 Enviar por WhatsApp</a></p>
 </div>
 </div>
 
@@ -66,6 +66,8 @@
         var cel = $('cel').value.replace(/\D/g, ''); if (cel && cel.length <= 10) cel = '549' + cel.replace(/^0/, '').replace(/^(\d{2,4})15/, '$1');
         $('wa').href = 'https://wa.me/' + cel + '?text=' + encodeURIComponent(msg);
         $('copy').onclick = function () { navigator.clipboard.writeText(msg).then(function () { $('copy').textContent = '✓ Copiado'; }); };
+        $('copyLink').onclick = function () { navigator.clipboard.writeText(link).then(function () { $('copyLink').textContent = '✓ Link copiado'; }); };
+        $('copy').textContent = 'Copiar mensaje'; $('copyLink').textContent = 'Copiar link';
         var h = hist(); h.push({ fecha: today(), email: email }); localStorage.setItem(HIST, JSON.stringify(h)); showHist();
       }).catch(function (e) { $('genMsg').textContent = '❌ ' + e.message; });
   };

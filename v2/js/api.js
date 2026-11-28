@@ -44,7 +44,8 @@ function licenseReady() {
   return (_licCheck = verifyLicense(l.token).then(function (info) {
     if (!info) {
       localStorage.removeItem(LS_LIC); localStorage.removeItem(LS_CONN); localStorage.removeItem(LS_TOK);
-      SYNC.status = 'local'; SYNC.error = ''; if (typeof toast === 'function') toast('El código de activación no es válido. Pedí uno nuevo por WhatsApp al 11 7237-3270.', true);
+      var corto = (String(l.token).split('.')[1] || '').length < 86;
+      SYNC.status = 'local'; SYNC.error = ''; if (typeof toast === 'function') toast(corto ? 'El link de activación está incompleto: se cortó al copiarlo. Abrilo de nuevo copiándolo entero (con el botón «Copiar»).' : 'El código de activación no es válido. Pedí uno nuevo por WhatsApp al 11 7237-3270.', true);
       UI.refresh(); return null;
     }
     if (!l.email || l.email !== info.email) lsSet(LS_LIC, { token: l.token, email: info.email, fecha: info.fecha });
