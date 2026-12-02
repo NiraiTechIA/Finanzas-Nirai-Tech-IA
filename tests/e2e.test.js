@@ -2,6 +2,8 @@
 // Uso: node tests/e2e.test.js   (requiere playwright-core y Google Chrome)
 const assert = require('assert'), path = require('path'), fs = require('fs');
 let pw; try { pw = require('playwright-core'); } catch (e) { pw = require('/opt/npm-tools/node_modules/playwright-core'); }
+// los datos de prueba son de noviembre 2026: el backend emulado y el navegador viven el 25/11/2026
+process.env.GAS_OFFSET = String(new Date('2026-11-25T12:00:00-03:00').getTime() - Date.now());
 const { makeServer } = require('./server');
 const FX = f => path.join(__dirname, 'fixtures', f), SHOTS = path.join(__dirname, 'screenshots');
 const PORT = 8799, URL = 'http://localhost:' + PORT + '/v2/';
@@ -57,6 +59,7 @@ let pass = 0; const ok = n => { pass++; console.log('  ✓', n); };
 
   // 2) conectado a Drive
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+  await ctx.clock.install({ time: new Date(Date.now() + Number(process.env.GAS_OFFSET)) }); await ctx.clock.resume();
   const p = await newPage(ctx, true);
   await waitSynced(p);
   assert(await p.isVisible('#syncPill:has-text("Sincronizado")')); ok('se conecta con el backend y sincroniza');
