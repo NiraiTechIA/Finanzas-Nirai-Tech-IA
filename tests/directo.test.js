@@ -193,6 +193,8 @@ let pass = 0; const ok = n => { pass++; console.log('  ✓', n); };
   const link = await L.page.innerText('#link'); assert(link.startsWith(URL + '?activar='));
   assert(/^https:\/\/wa\.me\/5491123456789\?text=/.test(await L.page.getAttribute('#wa', 'href')));
   await L.page.reload(); assert(await L.page.isVisible('#boxOk:not(.hide)'), 'la clave queda en el dispositivo'); assert(await L.page.isVisible('text=nuevo.cliente@gmail.com'));
+  assert.strictEqual(await L.page.evaluate(() => JSON.parse(localStorage.getItem('nirai_lic_hist')).slice(-1)[0].link), link, 'el historial guarda el link para volver a copiarlo');
+  assert(await L.page.isVisible('[data-copy]'));
   await L.page.goto(link); await L.page.waitForSelector('#tabs button');
   await L.page.waitForFunction(() => (JSON.parse(localStorage.getItem('nirai_lic') || '{}').email) === 'nuevo.cliente@gmail.com');
   assert(await L.page.isVisible('text=Versión completa activada para nuevo.cliente@gmail.com'));
