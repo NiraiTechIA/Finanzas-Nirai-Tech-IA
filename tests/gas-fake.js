@@ -6,6 +6,11 @@ function iter(arr) { let i = 0; return { hasNext: () => i < arr.length, next: ()
 const toSigned = buf => Array.from(buf, b => (b > 127 ? b - 256 : b));
 const toBuf = bytes => Buffer.from(bytes.map(b => b & 0xff));
 
+// GAS_OFFSET=ms → el backend emulado vive corrido en el tiempo (para pruebas con datos de un mes fijo)
+function shiftedDate(off) {
+  off = Number(off);
+  return class SD extends Date { constructor(...a) { if (a.length) super(...a); else super(Date.now() + off); } static now() { return Date.now() + off; } };
+}
 function createEnv(opts = {}) {
   let n = 0; const nid = p => p + (++n).toString(36) + crypto.randomBytes(3).toString('hex');
   const files = {}, folders = {}, sheetsById = {};
@@ -80,7 +85,7 @@ function createEnv(opts = {}) {
   });
 
   const ctx = {
-    console, JSON, Math, Date, Object, Array, String, Number, RegExp, Error,
+    console, JSON, Math, Date: process.env.GAS_OFFSET ? shiftedDate(process.env.GAS_OFFSET) : Date, Object, Array, String, Number, RegExp, Error,
     Logger: { log: m => logs.push(m) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; } }) },
     MailApp: { sendEmail: o => mails.push(o) },

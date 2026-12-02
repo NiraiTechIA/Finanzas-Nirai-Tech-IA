@@ -196,6 +196,13 @@ let pass = 0; const ok = n => { pass++; console.log('  ✓', n); };
   await L.page.goto(link); await L.page.waitForSelector('#tabs button');
   await L.page.waitForFunction(() => (JSON.parse(localStorage.getItem('nirai_lic') || '{}').email) === 'nuevo.cliente@gmail.com');
   assert(await L.page.isVisible('text=Versión completa activada para nuevo.cliente@gmail.com'));
+  // activar desde la app (pantalla de inicio del celular: no comparte datos con el navegador)
+  const H = await device({ link: false, token: false });
+  await H.page.click('#tabs button[data-k="ajustes"]'); await H.page.click('summary:has-text("Ya compraste")');
+  await H.page.fill('form[data-form="activar"] input', 'Hola! Tu link: ' + link + ' gracias');
+  await Promise.all([H.page.waitForNavigation(), H.page.click('form[data-form="activar"] button')]); await H.page.waitForSelector('#tabs button');
+  await H.page.waitForFunction(() => (JSON.parse(localStorage.getItem('nirai_lic') || '{}').email) === 'nuevo.cliente@gmail.com');
+  await H.ctx.close();
   ok('página del dueño: valida la clave privada, genera el link para un Gmail y ese link activa la app');
 
   assert.deepStrictEqual(errors, [], 'sin errores de JavaScript: ' + errors.join(' | '));

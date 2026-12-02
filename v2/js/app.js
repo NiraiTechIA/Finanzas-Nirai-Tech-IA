@@ -495,6 +495,7 @@ function viewAjustes() {
   } else if (!isConfigured()) {
     var wa = 'https://wa.me/' + ((window.NIRAI_CONFIG || {}).SUPPORT_WHATSAPP || '5491172373270') + '?text=' + encodeURIComponent('Hola Nirai Tech IA, estoy probando FINANZAS NIRAI TECH IA y quiero contratarlo.');
     h += '<div class="card" style="border:2px solid var(--acc)"><h2>🎁 Estás usando la prueba gratis</h2><p>Todo lo que cargues queda guardado <b>solo en este navegador</b>. Con la versión completa:</p><ul class="tips"><li>☁️ Tus datos se guardan en <b>tu propio Google Drive</b>, con copia de seguridad diaria.</li><li>📱 Usás la misma información en el <b>celular y la PC</b>.</li><li>🤖 La <b>IA</b> lee fotos, capturas y PDF de cualquier banco.</li><li>🧑‍💻 <b>Instalación asistida</b> (o la hacemos nosotros por acceso remoto) y <b>45 días de soporte por WhatsApp</b>.</li></ul><p class="small mut">Lo que cargaste en la prueba se pasa solo cuando contratás.</p><div class="row mt"><a class="btn pri" href="planes.html">Ver planes y precios</a><a class="btn" style="background:#25d366;border-color:#25d366;color:#fff" href="' + wa + '" target="_blank" rel="noopener">💬 Quiero contratarlo</a></div>' +
+      '<details class="mt"><summary class="small">¿Ya compraste? Activá con tu código</summary><p class="small mut">Pegá el link de activación que te mandamos (sirve también si agregaste la app a la pantalla de inicio del celular).</p><form data-form="activar" class="row"><div class="field" style="flex:3;min-width:220px"><input name="code" autocomplete="off" placeholder="…?activar=…"></div><div class="field"><button class="btn pri">Activar</button></div></form></details>' +
       '</div>';
   } else h += '<div class="card"><h2>☁️ Google Drive</h2>' + (isDirect() ? (isPersonal() ? '' : '<p class="small mut">✅ Versión completa activada para <b>' + esc(licenseEmail()) + '</b></p>') + (tokenValid() ? '' : '<p>Tocá <b>Conectar con Google</b>, elegí tu cuenta y aceptá el permiso. La app crea la carpeta <i>' + (isPersonal() ? esc(NIRAI_CONFIG.BRAND || 'Mis finanzas') : 'FINANZAS NIRAI TECH IA') + '</i> en tu Drive y solo puede ver los archivos que ella misma crea.</p>') : avanzado);
   if (isConfigured()) {
@@ -590,6 +591,11 @@ document.addEventListener('submit', function (e) {
   if (k === 'chat' || k === 'quickChat') { var inp = f.querySelector('input'); var v = inp.value; inp.value = ''; if (k === 'quickChat') { UI.tab = 'asistente'; } sendChat(v); }
   else if (k === 'mov') saveMovForm(f);
   else if (k === 'ingreso') { var d = {}; new FormData(f).forEach(function (v2, kk) { d[kk] = v2; }); var monto = Math.abs(parseNum(d.monto)); if (!monto) { toast('Falta el monto', true); return; } putMov({ id: uid(), fecha: d.fecha, mes: d.fecha.slice(0, 7), descripcion: d.descripcion, monto: monto, tipo: 'Ingreso', categoria: d.categoria, flag: '', medio: d.medio, cuenta: '', cuota: '', origen: 'manual', estado: 'activo' }); toast('Ingreso registrado'); render(); }
+  else if (k === 'activar') {
+    var cv = f.code.value.trim(), cm = cv.match(/[?&]activar=([\w.-]+)/), tok = cm ? cm[1] : (/^[\w-]+\.[\w-]+$/.test(cv) ? cv : '');
+    if (!tok) { toast('Pegá el link de activación completo (el que termina en …?activar=…)', true); return; }
+    location.href = location.pathname + '?activar=' + tok;
+  }
   else if (k === 'personalLink') {
     var v = f.link.value.trim(), m = v.match(/[?&]conectar=([\w-]+)/) || v.match(/\/macros\/s\/([\w-]+)\/exec/);
     if (!m) { toast('Pegá tu link personal (…?conectar=…) o la URL de Apps Script (…/exec)', true); return; }
