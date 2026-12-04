@@ -25,11 +25,12 @@
 <p><button class="btn pri" id="gen">Generar link de activación</button> <span id="genMsg" class="small"></span></p>
 <div id="res" class="hide">
 <p class="small mut">Link para el cliente:</p><div class="out" id="link"></div>
-<p class="row mt"><button class="btn pri" id="copyLink">Copiar link</button> <button class="btn" id="copy">Copiar mensaje</button> <a class="btn" id="wa" target="_blank" rel="noopener" style="background:#25d366;border-color:#25d366;color:#fff">💬 Enviar por WhatsApp</a></p>
+<p class="small mut">Clave de activación:</p><div class="out" id="key"></div>
+<p class="row mt"><button class="btn pri" id="copyKey">Copiar clave</button> <button class="btn" id="copyLink">Copiar link</button> <button class="btn" id="copy">Copiar mensaje</button> <a class="btn" id="wa" target="_blank" rel="noopener" style="background:#25d366;border-color:#25d366;color:#fff">💬 Enviar por WhatsApp</a></p>
 </div>
 </div>
 
-<div class="box"><h3 style="margin-top:2px">Generados en este dispositivo</h3><p class="small mut">Para volver a mandarle el link a un cliente, tocá «Copiar link». Si no está acá, generá uno nuevo con el mismo Gmail: los links anteriores siguen funcionando.</p><div id="hist" class="small mut">Todavía ninguno.</div></div>
+<div class="box"><h3 style="margin-top:2px">Generados en este dispositivo</h3><p class="small mut">Para volver a pasarle la clave de activación a un cliente, tocá «Copiar clave». Si no está acá, generá uno nuevo con el mismo Gmail: los links anteriores siguen funcionando.</p><div id="hist" class="small mut">Todavía ninguno.</div></div>
 </main>
 <script src="js/config.js"></script>
 <script>
@@ -42,10 +43,11 @@
   function showKey() { var k = getKey(); $('boxKey').classList.toggle('hide', !!k); $('boxOk').classList.toggle('hide', !k); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function hist() { try { return JSON.parse(localStorage.getItem(HIST) || '[]'); } catch (e) { return []; } }
+  function keyOf(link) { return String(link).split('activar=')[1] || link; }
   function showHist() {
     var h = hist(); if (!h.length) return;
-    $('hist').innerHTML = '<table>' + h.map(function (x, i) { return [x, i]; }).reverse().map(function (p) { var x = p[0]; return '<tr><td>' + x.fecha + '</td><td>' + x.email.replace(/</g, '&lt;') + '</td><td>' + (x.link ? '<button class="btn ghost small" data-copy="' + p[1] + '">Copiar link</button>' : '') + '</td></tr>'; }).join('') + '</table>';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) { b.onclick = function () { navigator.clipboard.writeText(hist()[b.dataset.copy].link).then(function () { b.textContent = '✓ Copiado'; }); }; });
+    $('hist').innerHTML = '<table>' + h.map(function (x, i) { return [x, i]; }).reverse().map(function (p) { var x = p[0]; return '<tr><td>' + x.fecha + '</td><td>' + x.email.replace(/</g, '&lt;') + '</td><td>' + (x.link ? '<button class="btn ghost small" data-copy="' + p[1] + '">Copiar clave</button>' : '') + '</td></tr>'; }).join('') + '</table>';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) { b.onclick = function () { navigator.clipboard.writeText(keyOf(hist()[b.dataset.copy].link)).then(function () { b.textContent = '✓ Copiado'; }); }; });
   }
   $('saveKey').onclick = function () {
     var k; try { k = JSON.parse($('priv').value.trim()); } catch (e) { $('keyMsg').textContent = '❌ No es el texto del archivo (tiene que empezar con { y terminar con }).'; return; }
@@ -66,12 +68,13 @@
       .then(function (sig) {
         var link = APP + '?activar=' + b64u(data) + '.' + b64u(sig);
         var msg = '¡Gracias por tu compra! Para activar FINANZAS NIRAI TECH IA:\n1) Abrí este link: ' + link + '\n2) Tocá «Conectar con Google» y elegí tu cuenta ' + email + '\n3) Aceptá el permiso y listo.\nGuía con imágenes: ' + APP + 'instalar.html\nCualquier duda, escribinos por acá.';
-        $('link').textContent = link; $('res').classList.remove('hide');
+        $('link').textContent = link; $('key').textContent = keyOf(link);
+        $('copyKey').onclick = function () { navigator.clipboard.writeText(keyOf(link)).then(function () { $('copyKey').textContent = '✓ Clave copiada'; }); }; $('res').classList.remove('hide');
         var cel = $('cel').value.replace(/\D/g, ''); if (cel && cel.length <= 10) cel = '549' + cel.replace(/^0/, '').replace(/^(\d{2,4})15/, '$1');
         $('wa').href = 'https://wa.me/' + cel + '?text=' + encodeURIComponent(msg);
         $('copy').onclick = function () { navigator.clipboard.writeText(msg).then(function () { $('copy').textContent = '✓ Copiado'; }); };
         $('copyLink').onclick = function () { navigator.clipboard.writeText(link).then(function () { $('copyLink').textContent = '✓ Link copiado'; }); };
-        $('copy').textContent = 'Copiar mensaje'; $('copyLink').textContent = 'Copiar link';
+        $('copy').textContent = 'Copiar mensaje'; $('copyLink').textContent = 'Copiar link'; $('copyKey').textContent = 'Copiar clave';
         var h = hist(); h.push({ fecha: today(), email: email, link: link }); localStorage.setItem(HIST, JSON.stringify(h)); showHist();
       }).catch(function (e) { $('genMsg').textContent = '❌ ' + e.message; });
   };
