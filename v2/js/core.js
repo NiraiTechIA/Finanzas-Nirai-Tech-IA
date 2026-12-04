@@ -434,7 +434,7 @@ function projection(mes) {
   DB.imp.forEach(function (i) { if (i.estado === 'borrado' || i.fuente !== 'tarjeta' || !i.mes || i.mes > mes || !(i.meta && i.meta.cuotasProx && i.meta.cuotasProx.length)) return; var c = i.cuenta || 'tarjeta'; if (!ultimo[c] || i.mes > ultimo[c].mes) ultimo[c] = i; });
   Object.keys(ultimo).forEach(function (c) { var i = ultimo[c], p = mes.split('-').map(Number), q = i.mes.split('-').map(Number), idx = (p[0] - q[0]) * 12 + (p[1] - q[1]), e = i.meta.cuotasProx[idx]; if (e) cuotasNext += Number(e.monto) || 0; });
   if (!cuotasNext) cuotasNext = S.porFlag.Cuota;
-  var rec = (c.recurrentes || []).reduce(function (a, r) { return a + (Number(r.monto) || 0); }, 0);
+  var rec = (c.recurrentes || []).filter(function (r) { return r.auto; }).reduce(function (a, r) { return a + (Number(r.monto) || 0); }, 0);   // solo los automáticos se dan por seguros
   var F = fijosDelMes(mes), fijosConocidos = F.tot.pagado + F.tot.pendiente;   // fijos ya pagados + los que faltan según meses anteriores
   var d = { fijos: Math.max(S.porFlag.Fijo, fijosConocidos), cuotas: cuotasNext, variables: avg(function (s) { return s.porFlag.Variable; }), unicos: 0, negocio: avg(function (s) { return s.negocioNeto; }), sueldo: rec || avg(function (s) { return s.porCatIng['Sueldo'] || 0; }), otros: 0 };
   var o = (c.proyeccion && c.proyeccion[mes]) || {}, v = {};
@@ -495,7 +495,8 @@ function registrarRecurrente(p, monto, fecha) {
   var r = p.rec;
   return putMov({ id: uid(), fecha: fecha || (p.mes + '-' + pad2(Math.min(28, +r.dia || 1))), mes: p.mes, descripcion: r.nombre, monto: Math.abs(monto != null ? monto : r.monto), tipo: 'Ingreso', categoria: r.categoria || 'Sueldo', flag: '', medio: r.medio || 'Transferencia', cuenta: '', cuota: '', origen: r.auto ? 'automatico' : 'manual', opId: p.opId, nota: r.auto ? 'Registrado automáticamente (cobro configurado como automático).' : 'Confirmado por vos.', estado: 'activo' });
 }
-/** Solo registra solos los que marcaste como automáticos; el resto espera tu confirmación. */
+/** Solo se repiten los que marcaste como automáticos. Los demás no aparecen solos en otros meses: se registran con un toque desde Ingresos. */
+function recurrenteDelMes(r, mes) { var opId = 'rec:' + r.id + ':' + mes; return DB.movs.find(function (m) { return m.opId === opId && m.estado !== 'borrado'; }) || null; }
 function autoRecurrentes(hoy) { return recurrentesPendientes(hoy).filter(function (p) { return p.rec.auto; }).map(function (p) { return registrarRecurrente(p); }); }
 
 /* ============================ Intérprete local de mensajes ============================ */

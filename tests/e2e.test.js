@@ -159,17 +159,19 @@ let pass = 0; const ok = n => { pass++; console.log('  ✓', n); };
   ok('historial con filtros; editar actualiza Drive');
   await p.click('[data-act="fltClear"]'); await p.screenshot({ path: path.join(SHOTS, 'movimientos.png') });
 
-  // ingresos: sueldo que requiere confirmación
+  // ingresos: sueldo habitual NO automático → no se copia a ningún mes; se registra con un toque en el mes elegido
   await tab(p, 'ingresos'); await p.click('[data-act="recAdd"][data-k="Sueldo"]');
   await p.fill('[data-rec="monto"]', '1.500.000'); await p.press('[data-rec="monto"]', 'Tab');
-  await p.evaluate(() => { const m = window.APP.DB.movs.find(x => x.categoria === 'Sueldo'); }); // el sueldo de noviembre ya fue registrado por chat (sin opId)
-  await tab(p, 'inicio');
-  assert(await p.isVisible('text=¿Ya cobraste'), 'pregunta por el sueldo, no lo registra solo');
   const before = dbMovs().filter(m => m.categoria === 'Sueldo').length;
-  await p.click('[data-act="recOk"]'); await waitSynced(p);
+  await tab(p, 'inicio');
+  assert(!(await p.isVisible('text=¿Ya cobraste')), 'no pregunta ni lo copia si no es automático');
+  await p.evaluate(() => window.APP.render()); await waitSynced(p);
+  assert.strictEqual(dbMovs().filter(m => m.categoria === 'Sueldo').length, before, 'no se registró solo');
+  await tab(p, 'ingresos'); await p.click('[data-act="recMes"]'); await waitSynced(p);
   assert.strictEqual(dbMovs().filter(m => m.categoria === 'Sueldo').length, before + 1);
-  assert(!(await p.isVisible('text=¿Ya cobraste')));
-  ok('sueldo habitual: pide confirmación y no lo registra antes');
+  assert(await p.isVisible('text=✓ Registrado')); assert(!(await p.isVisible('[data-act="recMes"]')), 'no lo duplica');
+  await tab(p, 'inicio');
+  ok('sueldo habitual: solo se repite si es automático; si no, se registra con un toque en el mes elegido');
 
   // dashboard
   assert(await p.isVisible('text=Ingresos del mes')); assert(await p.isVisible('svg.donut')); assert(await p.isVisible('text=Gastos por medio de pago'));

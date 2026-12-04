@@ -10,7 +10,7 @@ const [cfgPath, dest] = process.argv.slice(2);
 if (!cfgPath || !dest) { console.error('Uso: node tools/build-marca.js <marca.json> <destino>'); process.exit(1); }
 const M = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 const SRC = path.join(__dirname, '..', 'v2');
-const SKIP = /^(media\/|js\/config\.js$)/;
+const SKIP = /^(media\/|img\/guia\/|js\/config\.js$)/;   // las fotos de la guía se sacan aparte con tools/guide-shots.js
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const brandParts = (M.marcaHtml || esc(M.marca)).match(/^(.*?)<b>(.*?)<\/b>(.*)$/) || [null, esc(M.marca), '', ''];
 
