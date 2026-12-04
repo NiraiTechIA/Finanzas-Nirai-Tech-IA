@@ -67,7 +67,7 @@
       .then(function (key) { return crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, data); })
       .then(function (sig) {
         var link = APP + '?activar=' + b64u(data) + '.' + b64u(sig);
-        var msg = '¡Gracias por tu compra! Para activar FINANZAS NIRAI TECH IA:\n1) Abrí este link: ' + link + '\n2) Tocá «Conectar con Google» y elegí tu cuenta ' + email + '\n3) Aceptá el permiso y listo.\nGuía con imágenes: ' + APP + 'instalar.html\nCualquier duda, escribinos por acá.';
+        var msg = '¡Gracias por tu compra! Para activar FINANZAS NIRAI TECH IA:\n1) Abrí este link: ' + link + '\n2) Tocá «Conectar con Google» y elegí tu cuenta ' + email + '\n3) Aceptá el permiso y listo.\nSi agregaste la app a la pantalla de inicio del celular, pegá esta clave en Ajustes → «¿Ya compraste?»: ' + keyOf(link) + '\nGuía con imágenes: ' + APP + 'instalar.html\nCualquier duda, escribinos por acá.';
         $('link').textContent = link; $('key').textContent = keyOf(link);
         $('copyKey').onclick = function () { navigator.clipboard.writeText(keyOf(link)).then(function () { $('copyKey').textContent = '✓ Clave copiada'; }); }; $('res').classList.remove('hide');
         var cel = $('cel').value.replace(/\D/g, ''); if (cel && cel.length <= 10) cel = '549' + cel.replace(/^0/, '').replace(/^(\d{2,4})15/, '$1');
