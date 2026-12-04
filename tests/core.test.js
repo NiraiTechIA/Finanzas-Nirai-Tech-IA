@@ -77,6 +77,18 @@ t('sueldo: no se registra solo si no está configurado como automático', () => 
   C.registrarRecurrente(pend[0], 1480000); assert.strictEqual(C.recurrentesPendientes('2026-12-06').length, 0);
   assert.strictEqual(C.autoRecurrentes('2026-12-07').length, 0, 'no lo duplica');
 });
+t('sueldo no automático: no se copia a otros meses ni a la proyección', () => {
+  C.setCfg('recurrentes', [{ id: 's9', nombre: 'Sueldo', categoria: 'Sueldo', monto: 900000, dia: 1, auto: false }]);
+  assert.strictEqual(C.autoRecurrentes('2027-02-10').length, 0);
+  assert.strictEqual(C.summarize('2027-02').ingresos, 0, 'no aparece cobrado en ningún mes');
+  assert.strictEqual(C.recurrenteDelMes(C.DB.cfg.recurrentes[0], '2027-02'), null);
+  C.registrarRecurrente({ rec: C.DB.cfg.recurrentes[0], mes: '2027-02', opId: 'rec:s9:2027-02' });
+  assert.strictEqual(C.summarize('2027-02').ingresos, 900000); assert.strictEqual(C.summarize('2027-03').ingresos, 0, 'solo en el mes elegido');
+  assert(C.recurrenteDelMes(C.DB.cfg.recurrentes[0], '2027-02'));
+  C.setCfg('recurrentes', [{ id: 's9', nombre: 'Sueldo', categoria: 'Sueldo', monto: 900000, dia: 1, auto: true }]);
+  assert.strictEqual(C.projection('2027-06').sueldo, 900000, 'el automático sí se proyecta');
+  assert.strictEqual(C.autoRecurrentes('2027-03-02').length, 1, 'el automático se registra solo');
+});
 t('migración desde la versión 1', () => {
   const before = C.DB.movs.length;
   const n = C.migrateV1({ months: { '2026-09': { tarjetas: [{ nombre: 'Visa', txs: [{ fecha: '2026-09-01', desc: 'SHELL', monto: -20000, tipo: 'Gasto', cat: 'Nafta', flag: 'Variable' }] }], mp: { txs: [{ fecha: '2026-09-02', desc: 'Rendimientos', monto: 300, tipo: 'Rendimiento', cat: 'Rendimiento' }] }, extras: [], sueldo: 900000 } }, mappings: { shell: { tipo: 'Gasto', cat: 'Nafta', flag: 'Variable' } }, settings: { sueldo: 900000 } });
