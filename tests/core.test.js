@@ -140,4 +140,25 @@ t('proyección: cuotas del próximo resumen aunque el mes elegido no tenga resum
   assert.strictEqual(C.projection('2026-10').cuotas, 209157.07);
   assert.strictEqual(C.projection('2026-11').cuotas, 49999.91);
 });
+t('cuotas pendientes: resúmenes, chat, sin duplicar y compras dadas de baja', () => {
+  const q = s => I(s).consulta && I(s).consulta.metrica;
+  ['¿Cuántas cuotas pendientes me quedan?', 'cuantas cuotas me quedan', 'cuotas pendientes', 'me quedan cuotas por pagar', '¿Qué cuotas debo de la tarjeta?', '¿Cuánto me queda pagar en cuotas?'].forEach(s => assert.strictEqual(q(s), 'cuotas_pendientes', s));
+  assert.strictEqual(q('¿Cuánto debo pagar de tarjeta?'), 'tarjeta_a_pagar'); assert.strictEqual(q('¿Cuánto dinero me queda disponible?'), 'disponible');
+  assert.strictEqual(q('¿Cuánto pagué de cuota social?'), 'gastos'); assert.strictEqual(I('compré una tele en 6 cuotas por $600.000').accion, 'registrar'); assert.notStrictEqual(I('cuotas del colegio $50.000').accion, 'consultar');
+  C.loadTables({}); const hoy = '2026-12-22', V = 'Visa ···1234'; let i = 0;
+  const mv = (mes, d, cuota, monto, x) => C.putMov(Object.assign({ id: 'cq' + i++, fecha: '2026-10-10', mes, descripcion: d, monto, tipo: 'Gasto', categoria: 'Compras varias', medio: 'Tarjeta de crédito', cuenta: V, cuota, origen: 'archivo', importId: 'x', estado: 'activo' }, x));
+  assert(/No tengo cuotas pendientes/.test(C.textoCuotas('', hoy)));
+  mv('2026-10', 'FRAVEGA', '1/6', -50000); mv('2026-11', 'FRAVEGA', '2/6', -50000);            // quedan 4
+  mv('2026-11', 'GARBARINO', '3/4', -10000); mv('2026-11', 'GARBARINO', '3/4', -10000);        // dos compras iguales: 1 + 1
+  mv('2026-11', 'MUSIMUNDO', '3/3', -7000);                                                     // terminada
+  mv('2026-10', 'ANULADA', '1/12', -9000);                                                      // no está en el resumen de noviembre
+  let o = C.cuotasPendientes(hoy); assert.strictEqual(o.cuotas, 6); assert.strictEqual(o.total, 220000); assert.strictEqual(o.compras[0].ultima, '2027-03'); assert.strictEqual(o.ausentes[0].descripcion, 'ANULADA');
+  const chat = (txt, f) => C.movsFromIntent(C.interpretLocal(txt, { hoy: f, mes: f.slice(0, 7) }).movimiento).map(C.putMov);
+  chat('compré una tele en 6 cuotas por $300.000 con visa', '2026-10-10'); assert.strictEqual(C.cuotasPendientes(hoy).cuotas, 6, 'la carga manual ya está en el resumen');
+  const silla = chat('compré una silla en 3 cuotas por $90.000 con visa', '2026-12-20'); o = C.cuotasPendientes(hoy); assert.strictEqual(o.cuotas, 8); assert.strictEqual(o.porMes['2027-01'], 80000);
+  silla[2].estado = 'borrado'; assert.strictEqual(C.cuotasPendientes(hoy).cuotas, 7, 'respeta cuotas borradas');
+  assert(/quedan 4 cuotas pendientes en 1 compra: \$ 200\.000/.test(C.textoCuotas('¿cuántas cuotas me quedan de Frávega?', hoy)));
+  mv('2026-08', 'VIEJA', '1/12', -1000, { cuenta: 'Master ···9' }); const w = C.textoCuotas('master', hoy); assert(/va 4 de 12, quedan 8/.test(w) && /último resumen cargado de Master ···9 es de agosto 2026/.test(w), w);
+  console.log(C.textoCuotas('¿cuántas cuotas pendientes me quedan?', hoy).replace(/^/gm, '      '));
+});
 console.log(`\n${pass} pruebas del núcleo OK`);

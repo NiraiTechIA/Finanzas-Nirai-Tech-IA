@@ -54,6 +54,7 @@ También hay una caja rápida en Inicio. Ejemplos:
 - ¿Cuánto gasté este mes? · ¿Cuánto gasté en octubre?
 - ¿Cuánto llevo gastado en comida? · ¿Cuánto gasté con Mercado Pago?
 - ¿Cuánto debo pagar de tarjeta? (usa el total de los resúmenes cargados)
+- ¿Cuántas cuotas pendientes me quedan? · ¿Cuántas cuotas me quedan de Frávega? (usa los resúmenes cargados y las compras en cuotas que registraste)
 - ¿Cuánto cobré este mes? · ¿Cuáles fueron mis mayores gastos?
 - ¿En qué categoría estoy gastando más? · ¿Cuánto ahorré respecto al mes anterior?
 - ¿Cuánto dinero me queda disponible? (necesita el saldo de partida en Ajustes)

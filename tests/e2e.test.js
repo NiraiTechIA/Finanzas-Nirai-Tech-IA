@@ -120,6 +120,9 @@ let pass = 0; const ok = n => { pass++; console.log('  ✓', n); };
   assert.strictEqual(dbMovs().filter(m => /CAFE MARTINEZ/.test(m.descripcion)).length, 2, 'dos cafés iguales se mantienen');
   assert.strictEqual(dbMovs().find(m => /FRAVEGA/.test(m.descripcion)).cuota, '2/6');
   ok('resumen de tarjeta: reemplaza la carga manual equivalente, respeta repeticiones reales y cuotas');
+  await p.evaluate(() => sendChat('¿Cuántas cuotas pendientes me quedan?'));
+  const rc = await p.evaluate(() => UI.chat[UI.chat.length - 1].html); assert(/FRAVEGA SA: va 2 de 6, quedan 4/i.test(rc), rc);
+  ok('el asistente responde las cuotas pendientes con el resumen cargado');
 
   // PDF desconocido con IA (+ categoría nueva sugerida)
   await importFx(p, 'mastercard.pdf');

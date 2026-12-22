@@ -557,10 +557,11 @@ function interpretLocal(text, ctx) {
     return { accion: 'corregir', correccion: { referencia: /ingreso|cobro/.test(t) ? 'Ingreso' : /gasto/.test(t) ? 'Gasto' : '', montoAnterior: viejo, cambios: nuevo ? { monto: nuevo } : {} }, faltan: nuevo ? [] : ['monto'], pregunta: nuevo ? '' : '¿Cuál es el importe correcto?' };
   }
   if (/\b(borra|borrar|elimina|eliminar|anula|anular)\b.*\b(anterior|ultimo|ultima|eso)\b/.test(t)) return { accion: 'eliminar', correccion: { referencia: '' } };
-  var isQ = /^¿|\?\s*$/.test(text.trim()) || /^(cuanto|cuantos|cual|cuales|que|en que|como voy|dame|mostrame|decime|resumen|mis )/.test(t);
+  var isQ = /^¿|\?\s*$/.test(text.trim()) || /^(cuantos?|cuantas?|(me|nos) quedan?|(me|nos) faltan?|cual|cuales|que|en que|como voy|dame|mostrame|decime|resumen|mis )/.test(t) || (!monto && /^cuotas\b/.test(t));
   if (isQ && !(monto && (VERB_GAS.test(t) || VERB_ING.test(t)) && !/cuanto/.test(t))) {
     var q = { metrica: 'libre', categoria: '', medio: '', mes: monthFromText(t, mes) };
-    if (/tarjeta/.test(t) && /(pagar|debo|deuda|resumen|vence)/.test(t)) q.metrica = 'tarjeta_a_pagar';
+    if (/\bcuotas?\b/.test(t) && (/(pendiente|falta|qued|debo|deuda|adeud|restan|por pagar|termin)/.test(t) || (/\bcuotas\b/.test(t) && !/(gast|pague|consum|compr)/.test(t)))) { q.metrica = 'cuotas_pendientes'; q.texto = text; }
+    else if (/tarjeta/.test(t) && /(pagar|debo|deuda|resumen|vence)/.test(t)) q.metrica = 'tarjeta_a_pagar';
     else if (/(mayores|mas grandes|mas caros|top)/.test(t)) q.metrica = 'mayores_gastos';
     else if (/(que|cual) categoria|en que (estoy )?gast/.test(t)) q.metrica = 'categoria_top';
     else if (/ahorr/.test(t) && /(anterior|pasado|respecto|compar)/.test(t)) q.metrica = 'ahorro_vs_anterior';
@@ -623,11 +624,89 @@ function movsFromIntent(mv, origen) {
   }
   return out;
 }
+/* ============================ Cuotas pendientes ============================ */
+/** Compras en cuotas que todavía tienen cuotas por venir.
+ *  Tarjeta (resúmenes): parte de la última cuota que figura en los resúmenes de esa tarjeta; los meses ya cerrados sin resumen se dan por facturados.
+ *  Cargas por chat o a mano: cuenta las cuotas de los meses posteriores al actual. */
+function cuotasPendientes(hoy) {
+  var cur = (hoy || todayIso()).slice(0, 7), prev = addMonths(cur, -1), ultRes = {}, grupos = {}, out = { compras: [], ausentes: [], sinResumen: [], porMes: {}, cuotas: 0, total: 0, totalUsd: 0 };
+  var esArchivo = function (m) { return !!m.importId || (m.origen !== 'chat' && m.origen !== 'manual'); };
+  var masNuevo = function (c, mes) { if (c && mes && (!ultRes[c] || mes > ultRes[c])) ultRes[c] = mes; };
+  DB.imp.forEach(function (i) { if (i.estado !== 'borrado' && i.fuente === 'tarjeta') masNuevo(i.cuenta, i.mes); });
+  activeMovs().forEach(function (m) {
+    var c = String(m.cuota || '').match(/^\s*(\d+)\s*(?:\/|de)\s*(\d+)\s*$/);
+    if (!c || !m.mes || m.tipo === 'Interno' || m.tipo === 'Ingreso' || m.monto > 0) return;
+    var k = +c[1], n = +c[2]; if (k < 1 || n < 2 || k > n) return;
+    var arch = esArchivo(m); if (arch && m.medio === 'Tarjeta de crédito') masNuevo(m.cuenta, m.mes);
+    // la misma compra tiene igual descripción, cantidad de cuotas y mes de la primera cuota
+    var key = [arch ? 'a' : 'm', normKey(m.descripcion), n, addMonths(m.mes, 1 - k)].join('|');
+    (grupos[key] = grupos[key] || { arch: arch, n: n, ini: addMonths(m.mes, 1 - k), filas: [] }).filas.push({ m: m, k: k });
+  });
+  var lista = Object.keys(grupos).map(function (g) { return grupos[g]; }), deArchivo = [];
+  lista.forEach(function (g) { if (g.arch) g.filas.forEach(function (f) { deArchivo.push({ m: f.m, n: g.n }); }); });
+  lista.forEach(function (g) {
+    var pas = g.filas.filter(function (f) { return f.m.mes <= cur; }), base = pas.length ? pas : g.filas;
+    var kMax = Math.max.apply(null, base.map(function (f) { return f.k; }));
+    // si hay dos compras iguales, cada una tiene su fila en la última cuota
+    base.filter(function (f) { return f.k === kMax; }).forEach(function (f) {
+      var m = f.m, ult = ultRes[m.cuenta], tarjeta = g.arch && m.medio === 'Tarjeta de crédito', desde, meses = [], i, mes;
+      if (!g.arch && deArchivo.some(function (o) { return o.n === g.n && m.fecha && o.m.fecha && Math.abs(daysBetween(o.m.fecha, m.fecha)) <= 4 && Math.abs(o.m.monto - m.monto) <= Math.max(1, Math.abs(m.monto) * 0.01); })) return;   // ya está en un resumen
+      desde = g.arch ? (m.mes > prev ? m.mes : prev) : cur;
+      if (tarjeta && ult && ult > desde) desde = ult;
+      for (i = 0; i < g.n; i++) { mes = addMonths(g.ini, i); if (mes > desde) meses.push(mes); }
+      if (!g.arch && g.filas.some(function (x) { return x.m.origen === 'chat'; })) meses = meses.filter(function (x) { return g.filas.some(function (y) { return y.m.mes === x; }); });   // respeta las cuotas borradas
+      if (!meses.length) return;
+      if (tarjeta && ult && m.mes < ult) { out.ausentes.push({ descripcion: m.descripcion, cuota: m.cuota, cuenta: m.cuenta, resumen: ult }); return; }
+      if (tarjeta && m.mes < prev) { var sr = m.cuenta || 'tarjeta'; if (!out.sinResumen.some(function (x) { return x.cuenta === sr; })) out.sinResumen.push({ cuenta: sr, ultimo: ult || m.mes }); }
+      out.compras.push({ descripcion: m.descripcion, cuenta: m.cuenta || m.medio || '', tarjeta: tarjeta, van: g.n - meses.length, n: g.n, quedan: meses.length, monto: Math.abs(m.monto), usd: m.monto ? 0 : Math.abs(m.usd || 0), meses: meses, ultima: meses[meses.length - 1] });
+    });
+  });
+  out.compras.sort(function (a, b) { return b.quedan * b.monto - a.quedan * a.monto || b.quedan - a.quedan; });
+  return totalizarCuotas(out);
+}
+function totalizarCuotas(o) {
+  o.cuotas = 0; o.total = 0; o.totalUsd = 0; o.porMes = {};
+  o.compras.forEach(function (c) { o.cuotas += c.quedan; o.total += c.quedan * c.monto; o.totalUsd += c.quedan * c.usd; c.meses.forEach(function (k) { o.porMes[k] = (o.porMes[k] || 0) + c.monto; }); });
+  return o;
+}
+function textoCuotas(texto, hoy) {
+  var o = cuotasPendientes(hoy), us = function (v) { return 'US$ ' + nf2.format(v); }, pl = function (n, s) { return n + ' ' + s + (n === 1 ? '' : 's'); }, filtro = false;
+  // "¿cuántas cuotas me quedan de Frávega?" / "…de la Visa?"
+  var omit = /^(cuantas?|cuantos?|cuotas?|quedan?|faltan?|pendientes?|tarjetas?|credito|pagar|debo|tengo|todavia|compras?|total|este|para|cuando|termino|cuales|todas|hasta|sobre|resumen)$/;
+  var pal = norm(texto).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 3 && !omit.test(w); });
+  var match = function (c) { var ws = norm(c.descripcion + ' ' + c.cuenta).split(/[^a-z0-9]+/); return pal.some(function (w) { return ws.indexOf(w) >= 0; }); };
+  if (o.compras.concat(o.ausentes).some(match)) { filtro = true; o.compras = o.compras.filter(match); o.ausentes = o.ausentes.filter(match); o.sinResumen = o.sinResumen.filter(function (s) { return o.compras.some(function (c) { return c.cuenta === s.cuenta; }); }); totalizarCuotas(o); }
+  var L = [];
+  if (o.compras.length) {
+    var imp = [o.total ? $0(o.total) : '', o.totalUsd ? us(o.totalUsd) : ''].filter(Boolean).join(' + ');
+    L.push('💳 Te ' + (o.cuotas === 1 ? 'queda ' : 'quedan ') + pl(o.cuotas, 'cuota') + (o.cuotas === 1 ? ' pendiente' : ' pendientes') + ' en ' + pl(o.compras.length, 'compra') + ': ' + imp + '.');
+    o.compras.slice(0, 15).forEach(function (c) {
+      var v = c.usd ? us : $0, u = c.usd || c.monto;
+      L.push('• ' + c.descripcion + ': va ' + c.van + ' de ' + c.n + ', ' + (c.quedan === 1 ? 'queda 1 de ' : 'quedan ' + c.quedan + ' de ') + v(u) + (c.quedan > 1 ? ' = ' + v(u * c.quedan) : '') + ' · última: ' + (c.tarjeta ? 'resumen de ' : '') + monthLabel(c.ultima) + (c.cuenta ? ' · ' + c.cuenta : ''));
+    });
+    if (o.compras.length > 15) L.push('… y ' + pl(o.compras.length - 15, 'compra') + ' más.');
+    var ks = Object.keys(o.porMes).filter(function (k) { return o.porMes[k]; }).sort();
+    if (ks.length) L.push('Por mes: ' + ks.slice(0, 6).map(function (k) { return monthShort(k) + ' ' + $0(o.porMes[k]); }).join(' · ') + (ks.length > 6 ? ' · …' : ''));
+  } else {
+    // sin detalle por compra: lo que informan los resúmenes ("próximas cuotas a vencer")
+    var cur = (hoy || todayIso()).slice(0, 7), ult = {};
+    if (!filtro) DB.imp.forEach(function (i) { if (i.estado === 'borrado' || i.fuente !== 'tarjeta' || !i.mes) return; var c = i.cuenta || 'tarjeta'; if (!ult[c] || i.mes > ult[c].mes) ult[c] = i; });
+    Object.keys(ult).forEach(function (c) {
+      var px = ((ult[c].meta && ult[c].meta.cuotasProx) || []).filter(function (e) { var p = norm(e.mes).split(' '), k = p[1] + '-' + pad2(MESES.indexOf(p[0]) + 1); return Number(e.monto) > 0 && k > cur; });
+      if (px.length) L.push('💳 ' + c + ' informa cuotas a vencer: ' + px.map(function (e) { return String(e.mes).toLowerCase() + ' ' + $0(Number(e.monto)); }).join(' · ') + '. No tengo el detalle por compra.');
+    });
+    if (!L.length) L.push(filtro ? 'No te quedan cuotas pendientes de esa compra, según lo registrado.' : 'No tengo cuotas pendientes registradas. Las tomo de los resúmenes de tarjeta que importes o de lo que me cuentes («compré una tele en 6 cuotas por $600.000»).');
+  }
+  o.sinResumen.forEach(function (s) { L.push('⚠️ El último resumen cargado de ' + s.cuenta + ' es de ' + monthLabel(s.ultimo) + '; di por facturadas las cuotas de los meses cerrados.'); });
+  if (o.ausentes.length) L.push('⚠️ No conté ' + o.ausentes.slice(0, 5).map(function (a) { return a.descripcion + ' (' + a.cuota + ')'; }).join(', ') + (o.ausentes.length > 5 ? ' y otras' : '') + ': ya no figura en el último resumen de esa tarjeta.');
+  return L.join('\n');
+}
 /** Responde consultas usando SOLO los datos registrados. */
 function answerQuery(q, mesActual) {
   var mes = q.mes || mesActual, S = summarize(mes), L = monthLabel(mes), P = prevMonthWithData(mes) ? summarize(prevMonthWithData(mes)) : null;
   var sinDatos = S.n === 0 ? 'No tengo movimientos registrados en ' + L + '.' : null;
   switch (q.metrica) {
+    case 'cuotas_pendientes': return textoCuotas(q.texto);
     case 'gastos': return sinDatos || 'En ' + L + ' gastaste ' + $0(S.gastos) + ' en ' + S.movs.filter(function (m) { return m.tipo === 'Gasto'; }).length + ' movimientos' + (P ? ' (' + monthLabel(P.mes) + ': ' + $0(P.gastos) + ')' : '') + '.';
     case 'ingresos': return sinDatos || 'En ' + L + ' cobraste ' + $0(S.ingresos) + (Object.keys(S.porCatIng).length ? ': ' + Object.keys(S.porCatIng).map(function (c) { return catIcon(c) + ' ' + c + ' ' + $0(S.porCatIng[c]); }).join(' · ') : '') + '.';
     case 'balance': return sinDatos || L + ': ingresos ' + $0(S.ingresos) + ', gastos ' + $0(S.gastos) + ', balance ' + $0(S.balance) + ' (ahorro ' + Math.round(S.tasa * 100) + '%).';
@@ -672,6 +751,7 @@ function analysisData(mes) {
     meses: keys.map(function (k) { var s = summarize(k); return { mes: k, ingresos: Math.round(s.ingresos), gastos: Math.round(s.gastos), balance: Math.round(s.balance), tarjeta: Math.round(s.tarjeta), mercadoPago: Math.round(s.mp), porCategoria: Object.keys(s.porCat).reduce(function (a, c) { a[c] = Math.round(s.porCat[c]); return a; }, {}) }; }),
     mayoresGastos: S.movs.filter(function (m) { return m.tipo === 'Gasto'; }).sort(function (a, b) { return a.monto - b.monto; }).slice(0, 10).map(function (m) { return { fecha: m.fecha, descripcion: m.descripcion, monto: -m.monto, categoria: m.categoria, medio: m.medio }; }),
     prestamosYDeudas: activeMovs().filter(function (m) { return m.tipo === 'Préstamo' || m.tipo === 'Deuda'; }).map(function (m) { return { fecha: m.fecha, descripcion: m.descripcion, monto: m.monto, tipo: m.tipo }; }),
+    cuotasPendientes: (function (o) { return { cuotas: o.cuotas, total: Math.round(o.total), compras: o.compras.slice(0, 30).map(function (c) { return { descripcion: c.descripcion, cuenta: c.cuenta, pagadas: c.van, de: c.n, quedan: c.quedan, montoCuota: c.monto || undefined, montoCuotaUsd: c.usd || undefined, ultima: c.ultima }; }) }; })(cuotasPendientes()),
     inusuales: inusuales(mes).map(function (x) { return x.texto; }), metaAhorro: DB.cfg.ahorroMeta || 0, disponible: disponible()
   };
 }
