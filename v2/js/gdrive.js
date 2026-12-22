@@ -236,7 +236,7 @@ var GD = (function () {
     '{"accion":"registrar|corregir|eliminar|consultar|conversar",',
     '"movimiento":{"fecha":"YYYY-MM-DD","descripcion":"concepto corto","monto":número positivo,"tipo":"Ingreso|Gasto|Interno|Préstamo|Deuda","sentido":"entrada|salida","categoria":"una de la lista o una nueva si ninguna encaja","icono":"emoji si la categoría es nueva","medio":"Tarjeta de crédito|Mercado Pago|Débito|Efectivo|Transferencia|", "cuotas":número o null},',
     '"correccion":{"id":"id del movimiento a corregir (de la lista de recientes)","cambios":{"monto":número positivo,"descripcion":"","categoria":"","fecha":"","medio":""}},',
-    '"consulta":{"metrica":"gastos|ingresos|balance|gasto_categoria|gasto_medio|tarjeta_a_pagar|mayores_gastos|categoria_top|ahorro_vs_anterior|disponible|inusuales|recomendaciones|libre","categoria":"","medio":"","mes":"YYYY-MM"},',
+    '"consulta":{"metrica":"gastos|ingresos|balance|gasto_categoria|gasto_medio|tarjeta_a_pagar|cuotas_pendientes|mayores_gastos|categoria_top|ahorro_vs_anterior|disponible|inusuales|recomendaciones|libre","categoria":"","medio":"","mes":"YYYY-MM"},',
     '"faltan":["monto|tipo|descripcion"],"pregunta":"pregunta corta si falta un dato indispensable","respuesta":"respuesta breve para conversar"}',
     'Reglas: "le presté X a alguien" = tipo Préstamo sentido salida. "me prestaron" = Deuda entrada. "me devolvió" un préstamo = Préstamo entrada. "pagué la cuota del préstamo" = Deuda salida.',
     'Sueldo/cobro = Ingreso. Gasté/pagué/compré = Gasto. Si el medio no se dice, dejalo vacío. Fecha por defecto: hoy. "ayer" = hoy-1.',

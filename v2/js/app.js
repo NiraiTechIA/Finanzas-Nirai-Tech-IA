@@ -171,7 +171,7 @@ function fijosCard(mes) {
 function movLi(m) { return '<li data-act="openMov" data-k="' + m.id + '"><span class="mi">' + catIcon(m.categoria) + '</span><span class="md"><b>' + esc(m.descripcion) + '</b><small>' + fmtDate(m.fecha) + ' · ' + esc(m.categoria) + (m.medio ? ' · ' + MEDIO_ICON[m.medio] + ' ' + esc(m.medio) : '') + '</small></span><span class="n ' + (m.monto < 0 ? 'neg' : 'pos') + '">' + $0(m.monto) + '</span></li>'; }
 
 /* ============================ Asistente ============================ */
-var SUGERENCIAS = ['¿Cuánto gasté este mes?', '¿Cuánto llevo gastado en comida?', '¿Cuánto gasté con Mercado Pago?', '¿Cuánto debo pagar de tarjeta?', '¿Cuáles fueron mis mayores gastos?', '¿En qué categoría estoy gastando más?', '¿Cuánto ahorré respecto al mes anterior?', '¿Cuánto dinero me queda disponible?', '¿Hay gastos inusuales?', 'Dame recomendaciones'];
+var SUGERENCIAS = ['¿Cuánto gasté este mes?', '¿Cuánto llevo gastado en comida?', '¿Cuánto gasté con Mercado Pago?', '¿Cuánto debo pagar de tarjeta?', '¿Cuántas cuotas pendientes me quedan?', '¿Cuáles fueron mis mayores gastos?', '¿En qué categoría estoy gastando más?', '¿Cuánto ahorré respecto al mes anterior?', '¿Cuánto dinero me queda disponible?', '¿Hay gastos inusuales?', 'Dame recomendaciones'];
 function viewAsistente() {
   var h = '<div class="card chat"><div class="chat-h"><h2>💬 Asistente financiero</h2><span class="small mut">' + (canUseAI() ? '🤖 IA activa (Gemini)' : isConfigured() ? 'IA: conectá Drive para activarla' : 'Intérprete local (sin IA)') + '</span><button class="btn ghost small" data-act="chatClear">Limpiar</button></div><div id="chatLog" class="chat-log">';
   if (!UI.chat.length) h += '<div class="msg bot"><div class="bubble">¡Hola! Podés escribirme cosas como:<br>• «Hoy cobré mi sueldo de $1.500.000»<br>• «Acabo de gastar $18.500 en una cena»<br>• «Compré ropa por $75.000 con tarjeta de crédito»<br>• «Le presté $50.000 a un amigo»<br>• «El gasto anterior no fue de $18.500, fue de $16.500»<br>O preguntarme por tus números. Respondo solo con lo que está registrado.</div></div>';
@@ -265,7 +265,7 @@ async function handleChat(text) {
     botSay('¿Borro este movimiento? ' + movSummaryHtml(tg) + '<div class="row mt"><button class="btn danger small" data-act="chatUndo" data-k="' + tg.id + '">Sí, borrar</button></div>', true); return;
   }
   if (intent.accion === 'consultar') {
-    var q = intent.consulta || {}; if (!q.mes) q.mes = UI.month;
+    var q = intent.consulta || {}; if (!q.mes) q.mes = UI.month; if (!q.texto) q.texto = text;
     var ans = answerQuery(q, UI.month);
     if ((q.metrica === 'recomendaciones' || q.metrica === 'inusuales' || !ans) && canUseAI()) {
       try { var r = await aiCall({ task: 'analyze', pregunta: text, datos: analysisData(q.mes) }); if (r && r.texto) ans = (ans ? ans + '\n\n' : '') + '🤖 ' + r.texto.trim(); } catch (e) { console.warn(e); }
